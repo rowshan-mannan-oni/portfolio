@@ -6,7 +6,8 @@ import type { SkillCategoryRow, SkillRow } from "@/types/database";
 import { AdminForm } from "@/components/admin/admin-form";
 import { CheckboxField, TextField } from "@/components/admin/fields";
 import { RowActions, StatusPill } from "@/components/admin/row-actions";
-import { saveEntity } from "@/lib/admin/actions/content";
+import { DragHandle, SortableList } from "@/components/admin/sortable-list";
+import { reorderEntities, saveEntity } from "@/lib/admin/actions/content";
 import { cn } from "@/lib/utils";
 
 type Category = SkillCategoryRow & { skills: SkillRow[] };
@@ -15,9 +16,15 @@ export function SkillsManager({ categories }: { categories: Category[] }) {
   const [adding, setAdding] = useState(false);
   return (
     <div className="space-y-4">
-      {categories.map((category, i) => (
-        <CategoryCard key={category.id} category={category} isFirst={i === 0} isLast={i === categories.length - 1} />
-      ))}
+      <SortableList
+        className="space-y-4"
+        reorder={(ids) => reorderEntities("skill_categories", ids)}
+        items={categories.map((category) => ({
+          id: category.id,
+          className: "rounded-[14px]",
+          content: <CategoryCard category={category} />,
+        }))}
+      />
 
       {adding ? (
         <div className="card p-5">
@@ -40,20 +47,23 @@ export function SkillsManager({ categories }: { categories: Category[] }) {
   );
 }
 
-function CategoryCard({ category, isFirst, isLast }: { category: Category; isFirst: boolean; isLast: boolean }) {
+function CategoryCard({ category }: { category: Category }) {
   const [editing, setEditing] = useState(false);
   const [editingSkill, setEditingSkill] = useState<string | null>(null);
 
   return (
     <section className={cn("card overflow-hidden", !category.visible && "opacity-80")} aria-label={category.name}>
       <div className="flex flex-col gap-3 border-b border-border bg-surface-muted/50 p-4 sm:flex-row sm:items-center">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-semibold">{category.name}</h2>
-            {!category.visible ? <StatusPill tone="muted">Hidden</StatusPill> : null}
-            <span className="meta">{category.skills.length} skills</span>
+        <div className="flex min-w-0 flex-1 items-center gap-1">
+          <DragHandle />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-semibold">{category.name}</h2>
+              {!category.visible ? <StatusPill tone="muted">Hidden</StatusPill> : null}
+              <span className="meta">{category.skills.length} skills</span>
+            </div>
+            {category.description ? <p className="mt-0.5 text-sm text-muted">{category.description}</p> : null}
           </div>
-          {category.description ? <p className="mt-0.5 text-sm text-muted">{category.description}</p> : null}
         </div>
         <div className="flex items-center gap-1">
           <button type="button" className="btn btn-ghost btn-icon size-8 min-h-8" onClick={() => setEditing((e) => !e)} aria-label={`Edit ${category.name}`}>
@@ -64,8 +74,6 @@ function CategoryCard({ category, isFirst, isLast }: { category: Category; isFir
             id={category.id}
             title={category.name}
             visible={category.visible}
-            isFirst={isFirst}
-            isLast={isLast}
           />
         </div>
       </div>
@@ -82,43 +90,39 @@ function CategoryCard({ category, isFirst, isLast }: { category: Category; isFir
         </div>
       ) : null}
 
-      <ul className="divide-y divide-border">
-        {category.skills.map((skill, i) => (
-          <li key={skill.id} className="px-4 py-2.5">
-            {editingSkill === skill.id ? (
+      <SortableList
+        className="divide-y divide-border"
+        reorder={(ids) => reorderEntities("skills", ids)}
+        items={category.skills.map((skill) => ({
+          id: skill.id,
+          className: "px-4 py-2.5",
+          content:
+            editingSkill === skill.id ? (
               <SkillForm categoryId={category.id} skill={skill} onDone={() => setEditingSkill(null)} />
             ) : (
               <div className="flex flex-wrap items-center gap-2">
+                <DragHandle />
                 <span className={cn("text-sm", !skill.visible && "text-subtle line-through")}>{skill.name}</span>
                 {skill.proficiency ? <span className="meta">{skill.proficiency}</span> : null}
                 <span className="flex-1" />
                 <button type="button" className="btn btn-ghost btn-icon size-8 min-h-8" onClick={() => setEditingSkill(skill.id)} aria-label={`Edit ${skill.name}`}>
                   <Pencil className="size-4" aria-hidden="true" />
                 </button>
-                <RowActions
-                  entity="skills"
-                  id={skill.id}
-                  title={skill.name}
-                  visible={skill.visible}
-                  featured={skill.featured}
-                  isFirst={i === 0}
-                  isLast={i === category.skills.length - 1}
-                />
+                <RowActions entity="skills" id={skill.id} title={skill.name} visible={skill.visible} featured={skill.featured} />
               </div>
-            )}
-          </li>
-        ))}
-        <li className="px-4 py-3">
-          {editingSkill === `new-${category.id}` ? (
-            <SkillForm categoryId={category.id} skill={null} onDone={() => setEditingSkill(null)} />
-          ) : (
-            <button type="button" className="action-link text-primary" onClick={() => setEditingSkill(`new-${category.id}`)}>
-              <Plus className="size-4" aria-hidden="true" />
-              Add skill
-            </button>
-          )}
-        </li>
-      </ul>
+            ),
+        }))}
+      />
+      <div className={cn("px-4 py-3", category.skills.length > 0 && "border-t border-border")}>
+        {editingSkill === `new-${category.id}` ? (
+          <SkillForm categoryId={category.id} skill={null} onDone={() => setEditingSkill(null)} />
+        ) : (
+          <button type="button" className="action-link text-primary" onClick={() => setEditingSkill(`new-${category.id}`)}>
+            <Plus className="size-4" aria-hidden="true" />
+            Add skill
+          </button>
+        )}
+      </div>
     </section>
   );
 }

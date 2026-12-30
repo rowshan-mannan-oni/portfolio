@@ -2,7 +2,7 @@
 
 import { requireAdmin } from "@/lib/auth";
 import type { ActionResult } from "@/lib/admin/action-result";
-import { failure, isUuid, removeOwnedMedia, revalidateContent } from "@/lib/admin/server-utils";
+import { failure, isUuid, removeOwnedMedia, revalidateContent, saveOrder } from "@/lib/admin/server-utils";
 import { isSafeStoragePath } from "@/lib/storage";
 import { clean } from "@/lib/utils";
 
@@ -49,29 +49,12 @@ export async function updateProjectImage(id: string, altText: string, caption: s
   }
 }
 
-export async function moveProjectImage(id: string, direction: "up" | "down"): Promise<ActionResult> {
+export async function reorderProjectImages(ids: string[]): Promise<ActionResult> {
   try {
-    if (!isUuid(id) || (direction !== "up" && direction !== "down")) return { ok: false, message: "Invalid request." };
     const { supabase } = await requireAdmin();
-    const { data: image } = await supabase.from("project_images").select("project_id").eq("id", id).maybeSingle();
-    if (!image) return { ok: false, message: "This image no longer exists." };
-    const { data: rows, error } = await supabase
-      .from("project_images")
-      .select("id")
-      .eq("project_id", image.project_id)
-      .order("display_order")
-      .order("created_at");
-    if (error) return failure(error, "move image");
-    const ids = rows.map((r) => r.id);
-    const index = ids.indexOf(id);
-    const target = direction === "up" ? index - 1 : index + 1;
-    if (target < 0 || target >= ids.length) return { ok: true, message: "Already at the edge." };
-    [ids[index], ids[target]] = [ids[target], ids[index]];
-    await Promise.all(ids.map((rowId, i) => supabase.from("project_images").update({ display_order: i + 1 }).eq("id", rowId)));
-    revalidateContent();
-    return { ok: true, message: "Order updated." };
+    return await saveOrder(supabase, "project_images", ids, "project_id");
   } catch (error) {
-    return failure(error, "move image");
+    return failure(error, "reorder images");
   }
 }
 

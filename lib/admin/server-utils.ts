@@ -90,3 +90,36 @@ export async function isMediaReferenced(client: unknown, path: string): Promise<
 export function isUuid(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
+
+/**
+ * Renumbers a list 1..n in the given order. `ids` must be the whole list (or
+ * the whole scope, e.g. one category), so a stale page cannot scramble it.
+ */
+export async function saveOrder(client: unknown, table: string, ids: string[], scope?: string): Promise<ActionResult> {
+  if (!Array.isArray(ids) || ids.length === 0 || !ids.every(isUuid)) return { ok: false, message: "Invalid request." };
+  const stale: ActionResult = { ok: false, message: "This list has changed. Reload the page and try again." };
+  const db = generic(client);
+
+  let query = db.from(table).select("id, display_order");
+  if (scope) {
+    const { data, error } = await db.from(table).select(scope).eq("id", ids[0]).maybeSingle();
+    if (error) return failure(error, `reorder ${table}`);
+    if (!data) return stale;
+    query = query.eq(scope, (data as unknown as Record<string, string>)[scope]);
+  }
+  const { data: rows, error } = await query;
+  if (error) return failure(error, `reorder ${table}`);
+
+  const current = new Map((rows as Array<{ id: string; display_order: number }>).map((r) => [r.id, r.display_order]));
+  if (ids.length !== current.size || new Set(ids).size !== ids.length || !ids.every((id) => current.has(id))) return stale;
+
+  const updates = ids.map((id, i) => ({ id, display_order: i + 1 })).filter((u) => current.get(u.id) !== u.display_order);
+  const results = await Promise.all(
+    updates.map((u) => db.from(table).update({ display_order: u.display_order }).eq("id", u.id)),
+  );
+  // Before the error check, so a partly saved order is shown as it really is.
+  revalidateContent();
+  const failed = results.find((r) => r.error);
+  if (failed?.error) return failure(failed.error, `reorder ${table}`);
+  return { ok: true, message: "Order updated." };
+}

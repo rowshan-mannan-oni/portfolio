@@ -241,7 +241,7 @@ Also check that an anonymous private window can't reach `/oni_the_boss/projects`
 
 1. **Projects → New project**: give it only a title and save. On the homepage it appears under *Other projects*, with no empty links or broken images.
 2. Edit it: add a GitHub URL and technologies, then save. The changes appear on the homepage within seconds; refresh to see them.
-3. Use the eye icon to hide it, the star to feature it, and the arrows to reorder. Then delete it (you'll be asked to confirm).
+3. Use the eye icon to hide it, the star to feature it, and drag the grip (or use the arrows) to reorder. Then delete it (you'll be asked to confirm).
 
 ### C11. Test image upload
 
