@@ -126,30 +126,23 @@ export async function saveSection(key: SectionKey, formData: FormData): Promise<
   }
 }
 
-export async function moveSection(key: SectionKey, direction: "up" | "down"): Promise<ActionResult> {
+/** Saves a complete new section order: every key exactly once. */
+export async function reorderSections(keys: SectionKey[]): Promise<ActionResult> {
   try {
-    if (!(SECTION_KEYS as readonly string[]).includes(key) || (direction !== "up" && direction !== "down")) {
+    if (!Array.isArray(keys) || keys.length !== SECTION_KEYS.length || !SECTION_KEYS.every((k) => keys.includes(k))) {
       return { ok: false, message: "Invalid request." };
     }
     const { supabase } = await requireAdmin();
-    const { data: rows, error } = await supabase.from("section_settings").select("key, display_order").order("display_order");
-    if (error) return failure(error, "move section");
-
-    const keys = rows.map((r) => r.key);
-    const index = keys.indexOf(key);
-    const target = direction === "up" ? index - 1 : index + 1;
-    if (index === -1 || target < 0 || target >= keys.length) return { ok: true, message: "Already at the edge." };
-    [keys[index], keys[target]] = [keys[target], keys[index]];
-
     const results = await Promise.all(
       keys.map((k, i) => supabase.from("section_settings").update({ display_order: i + 1 }).eq("key", k)),
     );
-    const failed = results.find((r) => r.error);
-    if (failed?.error) return failure(failed.error, "move section");
+    // Before the error check, so a partly saved order is shown as it really is.
     revalidateContent();
+    const failed = results.find((r) => r.error);
+    if (failed?.error) return failure(failed.error, "reorder sections");
     return { ok: true, message: "Order updated." };
   } catch (error) {
-    return failure(error, "move section");
+    return failure(error, "reorder sections");
   }
 }
 

@@ -12,7 +12,7 @@ import {
   type RoutedEntityKey,
 } from "@/lib/admin/entity-config";
 import { adminPath } from "@/lib/admin/routes";
-import { failure, generic, isUuid, removeOwnedMedia, revalidateContent } from "@/lib/admin/server-utils";
+import { failure, generic, isUuid, removeOwnedMedia, revalidateContent, saveOrder } from "@/lib/admin/server-utils";
 import {
   awardSchema,
   educationSchema,
@@ -182,51 +182,14 @@ export async function toggleEntityFlag(entity: EntityKey, id: string, flag: Flag
   }
 }
 
-/**
- * Moves a row one step up or down. Orders within the scope are renumbered
- * 1..n so gaps or duplicates from older edits heal automatically.
- */
-export async function moveEntity(entity: EntityKey, id: string, direction: "up" | "down"): Promise<ActionResult> {
+/** Saves a complete new order for a list (skills: for one category). */
+export async function reorderEntities(entity: EntityKey, ids: string[]): Promise<ActionResult> {
   try {
-    if (!isEntityKey(entity) || !isUuid(id) || (direction !== "up" && direction !== "down")) {
-      return { ok: false, message: "Invalid request." };
-    }
+    if (!isEntityKey(entity)) return { ok: false, message: "Invalid request." };
     const { supabase } = await requireAdmin();
-    const db = generic(supabase);
     const config = ENTITY_CONFIG[entity];
-    const scope = "orderScope" in config ? config.orderScope : undefined;
-
-    let scopeValue: string | null = null;
-    if (scope) {
-      const { data } = await db.from(config.table).select(scope).eq("id", id).maybeSingle();
-      scopeValue = (data as unknown as Record<string, string> | null)?.[scope] ?? null;
-      if (!scopeValue) return { ok: false, message: "This item no longer exists." };
-    }
-
-    let query = db.from(config.table).select("id, display_order").order("display_order").order("created_at");
-    if (scope && scopeValue) query = query.eq(scope, scopeValue);
-    const { data: rows, error } = await query;
-    if (error) return failure(error, `move ${entity}`);
-
-    const ids = (rows as Array<{ id: string; display_order: number }>).map((r) => r.id);
-    const index = ids.indexOf(id);
-    const target = direction === "up" ? index - 1 : index + 1;
-    if (index === -1 || target < 0 || target >= ids.length) return { ok: true, message: "Already at the edge." };
-    [ids[index], ids[target]] = [ids[target], ids[index]];
-
-    const current = new Map((rows as Array<{ id: string; display_order: number }>).map((r) => [r.id, r.display_order]));
-    const updates = ids
-      .map((rowId, i) => ({ id: rowId, display_order: i + 1 }))
-      .filter((u) => current.get(u.id) !== u.display_order);
-    const results = await Promise.all(
-      updates.map((u) => db.from(config.table).update({ display_order: u.display_order }).eq("id", u.id)),
-    );
-    const failed = results.find((r) => r.error);
-    if (failed?.error) return failure(failed.error, `move ${entity}`);
-
-    revalidateContent();
-    return { ok: true, message: "Order updated." };
+    return await saveOrder(supabase, config.table, ids, "orderScope" in config ? config.orderScope : undefined);
   } catch (error) {
-    return failure(error, `move ${entity}`);
+    return failure(error, `reorder ${entity}`);
   }
 }

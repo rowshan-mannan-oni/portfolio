@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { Plus, Search } from "lucide-react";
 import { EmptyState, PageHeader } from "@/components/admin/page-header";
 import { RowActions, StatusPill } from "@/components/admin/row-actions";
+import { DragHandle, SortableList } from "@/components/admin/sortable-list";
+import { reorderEntities } from "@/lib/admin/actions/content";
 import { ENTITY_CONFIG, isRoutedEntity, type RoutedEntityKey } from "@/lib/admin/entity-config";
 import { summarize } from "@/lib/admin/entity-summary";
 import { adminDb } from "@/lib/admin/page-data";
@@ -104,37 +106,45 @@ export default async function EntityListPage({ params, searchParams }: Props) {
           />
         )
       ) : (
-        <ul className="card divide-y divide-border overflow-hidden">
-          {rows.map((row, i) => {
+        <SortableList
+          // Per entity and filter, so switching lists never reuses another list's state.
+          key={`${entity}-${filter}-${search}`}
+          className="card divide-y divide-border overflow-hidden"
+          reorder={filtered ? null : reorderEntities.bind(null, entity)}
+          items={rows.map((row) => {
             const s = summarize(entity as RoutedEntityKey, row as never);
-            return (
-              <li key={row.id} className={cn("flex flex-col gap-3 p-4 sm:flex-row sm:items-center", !row.visible && "bg-surface-muted/60")}>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link href={adminPath(entity, row.id)} className="font-medium hover:text-primary">
-                      {s.title}
-                    </Link>
-                    {!row.visible ? <StatusPill tone="muted">Hidden</StatusPill> : null}
-                    {row.featured ? <StatusPill tone="primary">Featured</StatusPill> : null}
-                    {s.warning ? <StatusPill tone="warning">{s.warning}</StatusPill> : null}
+            return {
+              id: row.id,
+              className: cn("flex flex-col gap-3 p-4 sm:flex-row sm:items-center", !row.visible && "bg-surface-muted/60"),
+              content: (
+                <>
+                  <div className="flex min-w-0 flex-1 items-center gap-1">
+                    <DragHandle />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link href={adminPath(entity, row.id)} className="font-medium hover:text-primary">
+                          {s.title}
+                        </Link>
+                        {!row.visible ? <StatusPill tone="muted">Hidden</StatusPill> : null}
+                        {row.featured ? <StatusPill tone="primary">Featured</StatusPill> : null}
+                        {s.warning ? <StatusPill tone="warning">{s.warning}</StatusPill> : null}
+                      </div>
+                      {s.subtitle ? <p className="mt-0.5 truncate text-sm text-muted">{s.subtitle}</p> : null}
+                    </div>
                   </div>
-                  {s.subtitle ? <p className="mt-0.5 truncate text-sm text-muted">{s.subtitle}</p> : null}
-                </div>
-                <RowActions
-                  entity={entity}
-                  id={row.id}
-                  title={s.title}
-                  visible={row.visible}
-                  featured={typeof row.featured === "boolean" ? row.featured : undefined}
-                  isFirst={i === 0}
-                  isLast={i === rows.length - 1}
-                  editHref={adminPath(entity, row.id)}
-                  orderable={!filtered}
-                />
-              </li>
-            );
+                  <RowActions
+                    entity={entity}
+                    id={row.id}
+                    title={s.title}
+                    visible={row.visible}
+                    featured={typeof row.featured === "boolean" ? row.featured : undefined}
+                    editHref={adminPath(entity, row.id)}
+                  />
+                </>
+              ),
+            };
           })}
-        </ul>
+        />
       )}
       {filtered && rows.length > 0 ? (
         <p className="mt-3 text-xs text-subtle">Clear the filter to reorder items.</p>

@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Star, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Pencil, Star, Trash2 } from "lucide-react";
 import { ActionButton, ConfirmAction } from "@/components/admin/confirm-action";
-import { deleteEntity, moveEntity, toggleEntityFlag } from "@/lib/admin/actions/content";
+import { MoveButtons } from "@/components/admin/sortable-list";
+import { deleteEntity, toggleEntityFlag } from "@/lib/admin/actions/content";
 import { ENTITY_CONFIG, type EntityKey } from "@/lib/admin/entity-config";
 import { cn } from "@/lib/utils";
 
@@ -11,31 +12,18 @@ type Props = {
   title: string;
   visible?: boolean;
   featured?: boolean;
-  isFirst: boolean;
-  isLast: boolean;
   editHref?: string;
-  /** Hide the reorder buttons (e.g. while a search filter is active). */
-  orderable?: boolean;
 };
 
 /** Standard per-row controls: reorder, visibility, feature, edit, delete. */
-export function RowActions({ entity, id, title, visible, featured, isFirst, isLast, editHref, orderable = true }: Props) {
+export function RowActions({ entity, id, title, visible, featured, editHref }: Props) {
   const config = ENTITY_CONFIG[entity];
   const flags = config.flags as readonly string[];
   const iconBtn = "btn btn-ghost btn-icon size-8 min-h-8";
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-0.5">
-      {orderable ? (
-        <>
-          <ActionButton action={moveEntity.bind(null, entity, id, "up")} label={`Move “${title}” up`} className={iconBtn} disabled={isFirst}>
-            <ArrowUp className="size-4" aria-hidden="true" />
-          </ActionButton>
-          <ActionButton action={moveEntity.bind(null, entity, id, "down")} label={`Move “${title}” down`} className={iconBtn} disabled={isLast}>
-            <ArrowDown className="size-4" aria-hidden="true" />
-          </ActionButton>
-        </>
-      ) : null}
+      <MoveButtons title={title} />
       {flags.includes("featured") && featured !== undefined ? (
         <ActionButton
           action={toggleEntityFlag.bind(null, entity, id, "featured")}

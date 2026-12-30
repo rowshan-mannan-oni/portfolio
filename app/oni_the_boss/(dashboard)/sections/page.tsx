@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/admin/page-header";
 import { SectionEditor } from "@/components/admin/section-editor";
-import { moveSection, saveSection } from "@/lib/admin/actions/settings";
+import { SortableList } from "@/components/admin/sortable-list";
+import { reorderSections, saveSection } from "@/lib/admin/actions/settings";
 import { adminDb } from "@/lib/admin/page-data";
 import { getHomeContent, getSections, getSiteSettings, sectionHasContent } from "@/lib/data/public";
 
@@ -16,22 +17,23 @@ export default async function SectionsPage() {
     <>
       <PageHeader
         title="Sections"
-        description="Show, hide, rename and reorder homepage sections. A visible section with no visible content is skipped automatically."
+        description="Show, hide and rename homepage sections, or drag them into a new order. A visible section with no visible content is skipped automatically."
       />
-      <div className="space-y-3">
-        {sections.map((section, i) => (
-          <SectionEditor
-            key={section.key}
-            section={{ ...section, display_order: i + 1 }}
-            save={saveSection.bind(null, section.key)}
-            moveUp={moveSection.bind(null, section.key, "up")}
-            moveDown={moveSection.bind(null, section.key, "down")}
-            isFirst={i === 0}
-            isLast={i === sections.length - 1}
-            hasContent={sectionHasContent(section.key, settings, content)}
-          />
-        ))}
-      </div>
+      <SortableList
+        className="space-y-3"
+        reorder={reorderSections}
+        items={sections.map((section) => ({
+          id: section.key,
+          className: "rounded-[14px]",
+          content: (
+            <SectionEditor
+              section={section}
+              save={saveSection.bind(null, section.key)}
+              hasContent={sectionHasContent(section.key, settings, content)}
+            />
+          ),
+        }))}
+      />
     </>
   );
 }

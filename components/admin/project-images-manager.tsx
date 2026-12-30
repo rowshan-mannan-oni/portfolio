@@ -4,13 +4,14 @@ import Image from "next/image";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Loader2, Trash2, Upload } from "lucide-react";
+import { Loader2, Trash2, Upload } from "lucide-react";
 import type { ProjectImageRow } from "@/types/database";
-import { ActionButton, ConfirmAction } from "@/components/admin/confirm-action";
+import { ConfirmAction } from "@/components/admin/confirm-action";
+import { DragHandle, MoveButtons, SortableList } from "@/components/admin/sortable-list";
 import {
   addProjectImages,
   deleteProjectImage,
-  moveProjectImage,
+  reorderProjectImages,
   updateProjectImage,
 } from "@/lib/admin/actions/project-images";
 import { buildPath, uploadFile, validateImage } from "@/lib/admin/upload";
@@ -86,17 +87,21 @@ export function ProjectImagesManager({ projectId, images }: { projectId: string;
           No screenshots yet — the project still looks complete without them.
         </p>
       ) : (
-        <ul className="space-y-3">
-          {images.map((img, i) => (
-            <ImageRow key={img.id} image={img} isFirst={i === 0} isLast={i === images.length - 1} />
-          ))}
-        </ul>
+        <SortableList
+          className="space-y-3"
+          reorder={reorderProjectImages}
+          items={images.map((img) => ({
+            id: img.id,
+            className: "flex flex-col gap-3 rounded-lg border border-border p-3 sm:flex-row sm:items-center",
+            content: <ImageRow image={img} />,
+          }))}
+        />
       )}
     </section>
   );
 }
 
-function ImageRow({ image, isFirst, isLast }: { image: ProjectImageRow; isFirst: boolean; isLast: boolean }) {
+function ImageRow({ image }: { image: ProjectImageRow }) {
   const router = useRouter();
   const [alt, setAlt] = useState(image.alt_text ?? "");
   const [caption, setCaption] = useState(image.caption ?? "");
@@ -105,7 +110,8 @@ function ImageRow({ image, isFirst, isLast }: { image: ProjectImageRow; isFirst:
   const url = storageUrl(image.path);
 
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-border p-3 sm:flex-row sm:items-center">
+    <>
+      <DragHandle />
       <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-md bg-surface-muted sm:w-32">
         {url ? <Image src={url} alt="" fill sizes="128px" className="object-cover" /> : null}
       </div>
@@ -138,12 +144,7 @@ function ImageRow({ image, isFirst, isLast }: { image: ProjectImageRow; isFirst:
             Save
           </button>
         ) : null}
-        <ActionButton action={moveProjectImage.bind(null, image.id, "up")} label="Move image up" className="btn btn-ghost btn-icon size-8 min-h-8" disabled={isFirst}>
-          <ArrowUp className="size-4" aria-hidden="true" />
-        </ActionButton>
-        <ActionButton action={moveProjectImage.bind(null, image.id, "down")} label="Move image down" className="btn btn-ghost btn-icon size-8 min-h-8" disabled={isLast}>
-          <ArrowDown className="size-4" aria-hidden="true" />
-        </ActionButton>
+        <MoveButtons title={image.alt_text || "image"} />
         <ConfirmAction
           action={deleteProjectImage.bind(null, image.id)}
           label="Delete image"
@@ -154,6 +155,6 @@ function ImageRow({ image, isFirst, isLast }: { image: ProjectImageRow; isFirst:
           <Trash2 className="size-4" aria-hidden="true" />
         </ConfirmAction>
       </div>
-    </li>
+    </>
   );
 }
