@@ -3,6 +3,7 @@ import { VisitorTracker } from "@/components/public/visitor-tracker";
 import { SiteHeader } from "@/components/public/site-header";
 import { SiteFooter } from "@/components/public/site-footer";
 import { RevealObserver } from "@/components/public/reveal-observer";
+import { SiteCursor } from "@/components/public/site-cursor";
 import { resolveSocialLink, type ResolvedLink } from "@/components/public/social-icon";
 import {
   getHomeContent,
@@ -79,6 +80,7 @@ export default async function PublicLayout({ children }: { children: React.React
         links={links}
       />
       <RevealObserver />
+      <SiteCursor />
       <VisitorTracker />
     </>
   );

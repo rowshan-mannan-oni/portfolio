@@ -236,6 +236,9 @@
 
 @layer components {
   .container-page {
+    /* Keeps content above the swarm cursor (z-index 1), which sits over section backgrounds. */
+    position: relative;
+    z-index: 2;
     width: 100%;
     max-width: var(--container-page);
     margin-inline: auto;

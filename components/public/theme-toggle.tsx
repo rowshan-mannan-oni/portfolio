@@ -5,7 +5,7 @@ import { Moon, Sun } from "lucide-react";
 import { THEME_STORAGE_KEY, type Theme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
-function subscribe(callback: () => void) {
+export function subscribeToTheme(callback: () => void) {
   const observer = new MutationObserver(callback);
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   return () => observer.disconnect();
@@ -28,7 +28,7 @@ export function applyTheme(next: Theme) {
 
 export function ThemeToggle({ className, withLabel = false }: { className?: string; withLabel?: boolean }) {
   // Server snapshot is null so the first client render matches the HTML.
-  const theme = useSyncExternalStore<Theme | null>(subscribe, getTheme, () => null);
+  const theme = useSyncExternalStore<Theme | null>(subscribeToTheme, getTheme, () => null);
   const isDark = theme === "dark";
   const label = isDark ? "Switch to light theme" : "Switch to dark theme";
 
